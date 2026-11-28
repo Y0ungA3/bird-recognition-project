@@ -1,0 +1,87 @@
+{
+  "metadata": {
+    "architecture": "dinov2_vitl14",
+    "revision": "7764ea0f912e53c92e82eb78a2a1631e92725fc8",
+    "weights_sha256": "d5383ea8f4877b2472eb973e0fd72d557c7da5d3611bd527ceeb1d7162cbf428",
+    "grid": 8,
+    "image_size": 518,
+    "crop": false,
+    "feature_version": 1,
+    "split_seed": 42,
+    "split_ids_sha256": "32958a148ed1434db7d79101cabd8dc4f1343198a0006da7bb9566f3074b506d",
+    "records_sha256": "85e5b1acd3c0d2e6826d82b9e9df03af918d2a328000f2edeafd6f55b1214eb0",
+    "classes_sha256": "66f6bb78f9421b0efc9604fd0610f19c3cc0f0fe903d5a7c32e7788d3f577643"
+  },
+  "training": {
+    "epochs": 28,
+    "batch_size": 128,
+    "lr": 0.0006,
+    "min_lr": 2e-05,
+    "weight_decay": 0.02,
+    "dropout": 0.2,
+    "label_smoothing": 0.05
+  },
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "training_views": [
+    "518_letterbox",
+    "518_full_resize_flip"
+  ],
+  "inference_size": 672,
+  "views": [
+    "letterbox",
+    "letterbox_flip"
+  ],
+  "heads": [
+    "global"
+  ],
+  "kernel": true,
+  "protocol_version": 3,
+  "kernel_ridge": 0.2,
+  "deployment_seed": 42,
+  "checkpoints": {
+    "42": {
+      "epochs": {
+        "global": 24
+      },
+      "validation": {
+        "accuracy": 0.9200000166893005,
+        "macro_f1": 0.9180426001548767,
+        "loss": 0.3857368528842926,
+        "top5": 0.9850000143051147,
+        "correct": 1104
+      },
+      "sha256": "3ea555ed32079e2af8ca21566d765fbe675c906bb75304070e3968b0f1e8324e"
+    },
+    "43": {
+      "epochs": {
+        "global": 23
+      },
+      "validation": {
+        "accuracy": 0.9183333516120911,
+        "macro_f1": 0.9165006875991821,
+        "loss": 0.39162909984588623,
+        "top5": 0.9850000143051147,
+        "correct": 1102
+      },
+      "sha256": "112bc4b18c5cc58c262407539481e4afcbf68eaa03d6f74e03ce8d4269457330"
+    },
+    "44": {
+      "epochs": {
+        "global": 13
+      },
+      "validation": {
+        "accuracy": 0.9183333516120911,
+        "macro_f1": 0.9168665409088135,
+        "loss": 0.3801293671131134,
+        "top5": 0.98416668176651,
+        "correct": 1102
+      },
+      "sha256": "bcb958490b1c1dd6f41a9268b7863364caeb7bde21a68f43515b8a7ca611b547"
+    }
+  },
+  "selection_rule": "Highest three-seed validation Top-1; ties prefer fewer input pixels, then fewer classifiers."
+}

@@ -16,14 +16,18 @@ def read_pairs(path):
     return dict(line.strip().split(maxsplit=1) for line in path.read_text().splitlines())
 
 
-def make_splits(data, seed):
+def make_splits(data, seed, *, include_boxes=True):
     images = read_pairs(data / 'images.txt')
     labels = read_pairs(data / 'image_class_labels.txt')
     official = read_pairs(data / 'train_test_split.txt')
-    boxes = {line.split()[0]: list(map(float, line.split()[1:])) for line in (data / 'bounding_boxes.txt').read_text().splitlines()}
+    boxes = None
+    if include_boxes:
+        boxes = {key: list(map(float, coords.split())) for key, coords in read_pairs(data / 'bounding_boxes.txt').items()}
     groups, test = {}, []
     for key, name in images.items():
-        row = {'id': int(key), 'path': name, 'label': int(labels[key]) - 1, 'bbox': boxes[key]}
+        row = {'id': int(key), 'path': name, 'label': int(labels[key]) - 1}
+        if boxes is not None:
+            row['bbox'] = boxes[key]
         if official[key] == '1':
             groups.setdefault(row['label'], []).append(row)
         else:
@@ -54,21 +58,43 @@ class Letterbox:
         return canvas
 
 
+def image_transform(training=False, resize_mode='legacy', image_size=224):
+    if resize_mode == 'letterbox':
+        geometry = [Letterbox(image_size)]
+    elif resize_mode == 'full_resize':
+        geometry = [transforms.Resize((image_size, image_size), interpolation=transforms.InterpolationMode.BICUBIC)]
+    elif training:
+        geometry = [transforms.RandomResizedCrop(image_size, scale=(.7, 1.))]
+    else:
+        geometry = [transforms.Resize(round(image_size * 256 / 224)), transforms.CenterCrop(image_size)]
+    if training:
+        geometry.append(transforms.RandomHorizontalFlip())
+    return transforms.Compose([
+        *geometry,
+        transforms.ToTensor(), transforms.Normalize([.485, .456, .406], [.229, .224, .225])])
+
+
+def crop_bird(image, bbox, margin):
+    x, y, width, height = bbox
+    return image.crop((
+        max(0, x - width * margin),
+        max(0, y - height * margin),
+        min(image.width, x + width * (1 + margin)),
+        min(image.height, y + height * (1 + margin)),
+    ))
+
+
 class Birds(Dataset):
-    def __init__(self, data, rows, training, crop, margin, resize_mode="legacy"):
+    def __init__(self, data, rows, training, crop, margin, resize_mode="legacy", image_size=224, *, transform=None):
         self.data, self.rows, self.crop, self.margin = data, rows, crop, margin
-        geometry = ([Letterbox(224)] + ([transforms.RandomHorizontalFlip()] if training else [])) if resize_mode == 'letterbox' else ([transforms.RandomResizedCrop(224, scale=(.7, 1.)), transforms.RandomHorizontalFlip()] if training else [transforms.Resize(256), transforms.CenterCrop(224)])
-        self.tf = transforms.Compose([
-            *geometry,
-            transforms.ToTensor(), transforms.Normalize([.485, .456, .406], [.229, .224, .225])])
+        self.tf = image_transform(training, resize_mode, image_size) if transform is None else transform
     def __len__(self): return len(self.rows)
     def __getitem__(self, index):
         row = self.rows[index]
         with Image.open(self.data / 'images' / row['path']) as im:
             im = im.convert('RGB')
             if self.crop:
-                x, y, w, h = row['bbox']
-                im = im.crop((max(0, x-w*self.margin), max(0, y-h*self.margin), min(im.width, x+w*(1+self.margin)), min(im.height, y+h*(1+self.margin))))
+                im = crop_bird(im, row['bbox'], self.margin)
             return self.tf(im), row['label'], row['id']
 
 
@@ -109,6 +135,21 @@ def run_epoch(model, loader, device, criterion, optimizer=None, scaler=None, fro
         if training and (step + 1) % 25 == 0:
             print(f'  batch {step+1}/{len(loader)} loss={total_loss/count:.4f}', flush=True)
     return {'loss': total_loss/count, **metrics(cm), 'top5': top5/count}, cm, predictions
+
+
+def build_model(weights=None):
+    model = models.resnet18(weights=weights)
+    model.fc = nn.Linear(model.fc.in_features, 200)
+    return model
+
+
+def save_test_results(path, result, confusion_matrix, predictions):
+    (path / 'test_metrics.json').write_text(json.dumps(result, indent=2))
+    np.savetxt(path / 'test_confusion_matrix.csv', confusion_matrix.numpy(), delimiter=',', fmt='%d')
+    with (path / 'test_predictions.csv').open('w', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(['image_id', 'true_class_0based', 'pred_class_0based'])
+        writer.writerows(predictions)
 
 
 def plot_history(path):
@@ -158,8 +199,6 @@ def main():
         args.resize_mode = saved['config'].get('resize_mode', 'legacy')
     elif (args.run/'config.json').exists():
         raise RuntimeError('Run directory already used. Choose another --run or use --resume.')
-    if args.resize_mode == 'letterbox' and not args.crop:
-        raise ValueError('Letterbox experiment requires --crop')
     splits = make_splits(args.data, args.split_seed)
     split_hash = hashlib.sha256(json.dumps(splits, sort_keys=True).encode()).hexdigest()
     if saved and saved['split_sha256'] != split_hash:
@@ -176,19 +215,14 @@ def main():
         rows = splits[split][:128 if split=='train' else 64] if args.smoke else splits[split]
         gen = torch.Generator().manual_seed(args.seed)
         return DataLoader(Birds(args.data, rows, split=='train', args.crop, args.margin, args.resize_mode), batch_size=args.batch_size, shuffle=split=='train', num_workers=args.workers, pin_memory=True, persistent_workers=args.workers>0, worker_init_fn=seed_worker, generator=gen)
-    model = models.resnet18(weights=None if saved else models.ResNet18_Weights.DEFAULT)
-    model.fc = nn.Linear(model.fc.in_features, 200)
-    model.to(device)
+    model = build_model(weights=None if saved else models.ResNet18_Weights.DEFAULT).to(device)
     criterion = nn.CrossEntropyLoss()
     if saved: model.load_state_dict(saved['model'])
     if args.evaluate:
         model.eval()
         result, cm, preds = run_epoch(model, loader('test'), device, criterion)
         result.update({'checkpoint_epoch':saved['epoch'], 'split_sha256':split_hash, 'smoke':args.smoke})
-        (args.run/'test_metrics.json').write_text(json.dumps(result, indent=2))
-        np.savetxt(args.run/'test_confusion_matrix.csv', cm.numpy(), delimiter=',', fmt='%d')
-        with (args.run/'test_predictions.csv').open('w', newline='') as f:
-            writer=csv.writer(f); writer.writerow(['image_id','true_class_0based','pred_class_0based']); writer.writerows(preds)
+        save_test_results(args.run, result, cm, preds)
         print('TEST:', result, flush=True); return
     optimizer = torch.optim.AdamW([{'params': [v for k,v in model.named_parameters() if not k.startswith('fc.')], 'lr':1e-4}, {'params':model.fc.parameters(), 'lr':1e-3}], weight_decay=1e-4)
     scaler = torch.amp.GradScaler('cuda')

@@ -1,0 +1,31 @@
+{
+  "metadata": {
+    "architecture": "dinov2_vitb14",
+    "revision": "7764ea0f912e53c92e82eb78a2a1631e92725fc8",
+    "weights_sha256": "0b8b82f85de91b424aded121c7e1dcc2b7bc6d0adeea651bf73a13307fad8c73",
+    "split_sha256": "40122ce37b1e511dcd2975be60d9b52bc99a4e2601d3ad310f588f6aed996df6",
+    "split_seed": 42,
+    "image_size": 392,
+    "margin": 0.1,
+    "feature_version": 1
+  },
+  "training": {
+    "epochs": 32,
+    "batch_size": 256,
+    "lr": 0.001,
+    "min_lr": 2e-05,
+    "weight_decay": 0.01,
+    "dropout": 0.2,
+    "label_smoothing": 0.05
+  },
+  "modes": {
+    "full": {
+      "features": "multilayer",
+      "deployment_seed": 44
+    },
+    "box": {
+      "features": "multilayer",
+      "deployment_seed": 44
+    }
+  }
+}

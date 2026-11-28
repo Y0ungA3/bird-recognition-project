@@ -1,0 +1,58 @@
+{
+  "dataset": "CUB-200-2011",
+  "evaluation_split": "official_test",
+  "test_images": 5794,
+  "classes": 200,
+  "split_seed": 42,
+  "split_sha256": "40122ce37b1e511dcd2975be60d9b52bc99a4e2601d3ad310f588f6aed996df6",
+  "training_seeds": [
+    42,
+    43,
+    44
+  ],
+  "checkpoint_selection": "Highest validation Top-1 for each run, earliest epoch on ties",
+  "box_uses_annotated_bounds_at_inference": true,
+  "box_margin_per_side": 0.1,
+  "full_letterbox": {
+    "top1": {
+      "mean": 0.655563235282898,
+      "sample_std": 0.0061660007272376005
+    },
+    "top5": {
+      "mean": 0.8879875733517432,
+      "sample_std": 0.0012445810408919556
+    },
+    "macro_f1": {
+      "mean": 0.6560811797777811,
+      "sample_std": 0.006676532547014266
+    }
+  },
+  "box_letterbox": {
+    "top1": {
+      "mean": 0.7579104900360107,
+      "sample_std": 0.001829261520889387
+    },
+    "top5": {
+      "mean": 0.9389598435162813,
+      "sample_std": 0.0021854124857004086
+    },
+    "macro_f1": {
+      "mean": 0.7585850159327189,
+      "sample_std": 0.0023561303761639963
+    }
+  },
+  "box_minus_full_percentage_points": {
+    "top1": {
+      "mean": 10.23472547531128,
+      "sample_std": 0.629903018546882
+    },
+    "top5": {
+      "mean": 5.097227016453806,
+      "sample_std": 0.1796397997468173
+    },
+    "macro_f1": {
+      "mean": 10.250383615493774,
+      "sample_std": 0.6964431157450651
+    }
+  }
+}
